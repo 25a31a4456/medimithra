@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0D6E6E">
+  <title>MediMithra</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page-title-i18n="add.title">
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="brand" href="./schedule.html">
+        <span class="brand-logo"><img src="./icons/icon-192.svg" alt="MediMithra"></span>
+        <span class="brand-title" data-i18n="app.title"></span>
+      </a>
+      <div class="lang-switcher">
+        <select class="lang-select js-lang-switcher" aria-label="Language"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="caregiver-banner-slot"></div>
+
+    <section class="card">
+      <h1 id="page-heading" data-i18n="add.title" style="margin-bottom:14px;"></h1>
+
+      <div id="readonly-notice" class="form-error hidden" data-i18n="add.readOnly"></div>
+      <div id="form-error" class="form-error hidden" role="alert"></div>
+
+      <form id="medicine-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="med-name" data-i18n="add.name"></label>
+          <input type="text" id="med-name" class="form-input" data-i18n-placeholder="add.namePlaceholder" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="med-name-local" data-i18n="add.nameLocal"></label>
+          <input type="text" id="med-name-local" class="form-input" data-i18n-placeholder="add.nameLocalPlaceholder">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="med-dosage" data-i18n="add.dosage"></label>
+            <input type="number" id="med-dosage" class="form-input" min="0.5" step="0.5" value="1"
+                   data-i18n-placeholder="add.dosagePlaceholder" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="med-unit" data-i18n="add.unit"></label>
+            <select id="med-unit" class="form-select">
+              <option value="tablet" data-i18n="unit.tablet"></option>
+              <option value="ml" data-i18n="unit.ml"></option>
+              <option value="drops" data-i18n="unit.drops"></option>
+              <option value="capsule" data-i18n="unit.capsule"></option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Before / After Food Radio -->
+        <div class="form-group">
+          <span class="form-label" data-i18n="add.meal"></span>
+          <div class="choice-grid">
+            <label class="choice-card selected" id="meal-before-label">
+              <input type="radio" name="meal" value="before" checked>
+              <span>🍽️ <span data-i18n="meal.before"></span></span>
+            </label>
+            <label class="choice-card" id="meal-after-label">
+              <input type="radio" name="meal" value="after">
+              <span>🍛 <span data-i18n="meal.after"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="med-start" data-i18n="add.startDate"></label>
+            <input type="date" id="med-start" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="med-end" data-i18n="add.endDate"></label>
+            <input type="date" id="med-end" class="form-input">
+          </div>
+        </div>
+
+        <!-- Multiple Time Inputs with + Button -->
+        <div class="form-group">
+          <span class="form-label" data-i18n="add.times"></span>
+          <div id="times-list"></div>
+          <button type="button" id="add-time-btn" class="btn btn-secondary btn-block btn-sm" data-i18n="btn.addTime"></button>
+        </div>
+
+        <!-- Days of Week -->
+        <div class="form-group">
+          <span class="form-label" data-i18n="add.days"></span>
+          <div class="days-grid" id="days-grid"></div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="med-stock" data-i18n="add.stock"></label>
+            <input type="number" id="med-stock" class="form-input" min="0" step="1" value="10"
+                   data-i18n-placeholder="add.stockPlaceholder">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="med-expiry" data-i18n="add.expiryDate"></label>
+            <input type="date" id="med-expiry" class="form-input">
+          </div>
+        </div>
+
+        <button type="submit" id="save-btn" class="btn btn-primary btn-block" data-i18n="btn.save"></button>
+        <a href="./schedule.html" class="btn btn-outline btn-block" style="margin-top:10px;" data-i18n="btn.cancel"></a>
+      </form>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Primary">
+    <div class="bottom-nav-inner">
+      <a href="./schedule.html" class="nav-item">
+        <span class="nav-icon">💊</span>
+        <span data-i18n="nav.schedule"></span>
+      </a>
+      <a href="./add-medicine.html" class="nav-item active">
+        <span class="nav-icon">➕</span>
+        <span data-i18n="nav.add"></span>
+      </a>
+      <a href="./history.html" class="nav-item">
+        <span class="nav-icon">📅</span>
+        <span data-i18n="nav.history"></span>
+      </a>
+      <a href="./settings.html" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span data-i18n="nav.settings"></span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="./i18n.js"></script>
+  <script src="./db.js"></script>
+  <script src="./voice-languages.js"></script>
+  <script src="./voice.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      let editingId = null;
+      let selectedDays = [0, 1, 2, 3, 4, 5, 6];
+
+      const timesList = document.getElementById('times-list');
+      const daysGrid = document.getElementById('days-grid');
+      const formError = document.getElementById('form-error');
+
+      function addTimeRow(value) {
+        const row = document.createElement('div');
+        row.className = 'time-row';
+        row.innerHTML = `
+          <input type="time" class="form-input js-time-input" value="${window.App.esc(value || '08:00')}" required>
+          <button type="button" class="btn btn-missed btn-sm js-remove-time" aria-label="${window.App.esc(window.t('add.removeTime'))}">✕</button>
+        `;
+        row.querySelector('.js-remove-time').addEventListener('click', () => {
+          if (timesList.children.length > 1) {
+            row.remove();
+          }
+        });
+        timesList.appendChild(row);
+      }
+
+      function renderDays() {
+        daysGrid.innerHTML = '';
+        for (let d = 0; d < 7; d++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'day-pill' + (selectedDays.includes(d) ? ' selected' : '');
+          btn.textContent = window.t(`day.${d}`);
+          btn.addEventListener('click', () => {
+            if (selectedDays.includes(d)) {
+              if (selectedDays.length > 1) selectedDays = selectedDays.filter((x) => x !== d);
+            } else {
+              selectedDays.push(d);
+            }
+            renderDays();
+          });
+          daysGrid.appendChild(btn);
+        }
+      }
+
+      function syncMealRadios() {
+        const val = document.querySelector('input[name="meal"]:checked').value;
+        document.getElementById('meal-before-label').classList.toggle('selected', val === 'before');
+        document.getElementById('meal-after-label').classList.toggle('selected', val === 'after');
+      }
+
+      document.querySelectorAll('input[name="meal"]').forEach((radio) => {
+        radio.addEventListener('change', syncMealRadios);
+      });
+
+      document.getElementById('add-time-btn').addEventListener('click', () => addTimeRow('14:00'));
+
+      document.getElementById('medicine-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        formError.classList.add('hidden');
+
+        if (window.App.isCaregiver()) return;
+
+        const name = document.getElementById('med-name').value.trim();
+        const nameLocal = document.getElementById('med-name-local').value.trim();
+        const dosage = Number(document.getElementById('med-dosage').value);
+        const unit = document.getElementById('med-unit').value;
+        const meal = document.querySelector('input[name="meal"]:checked').value;
+        const startDate = document.getElementById('med-start').value;
+        const endDate = document.getElementById('med-end').value;
+        const stock = Number(document.getElementById('med-stock').value || 0);
+        const expiryDate = document.getElementById('med-expiry').value;
+        const times = Array.from(document.querySelectorAll('.js-time-input'))
+          .map((inp) => inp.value)
+          .filter(Boolean);
+
+        if (!name) {
+          formError.textContent = window.t('add.error.name');
+          formError.classList.remove('hidden');
+          return;
+        }
+        if (!Number.isFinite(dosage) || dosage <= 0) {
+          formError.textContent = window.t('add.error.dosage');
+          formError.classList.remove('hidden');
+          return;
+        }
+        if (times.length === 0) {
+          formError.textContent = window.t('add.error.times');
+          formError.classList.remove('hidden');
+          return;
+        }
+        if (startDate && endDate && endDate < startDate) {
+          formError.textContent = window.t('add.error.dates');
+          formError.classList.remove('hidden');
+          return;
+        }
+
+        window.DB.saveMedicineWithSchedule(
+          { id: editingId, name, nameLocal, dosage, unit, meal, startDate, endDate, stock, expiryDate },
+          { times: Array.from(new Set(times)), days: selectedDays }
+        );
+
+        window.App.showToast(window.t('add.saveSuccess'), 'success');
+        setTimeout(() => {
+          window.location.href = './schedule.html';
+        }, 450);
+      });
+
+      window.addEventListener('medimithra:langchange', () => {
+        renderDays();
+        document.getElementById('page-heading').textContent = window.t(editingId ? 'add.editTitle' : 'add.title');
+      });
+
+      window.App.boot({ requireAuth: true }).then((user) => {
+        if (!user) return;
+
+        const todayISO = window.DB.formatDateISO(new Date());
+        document.getElementById('med-start').value = todayISO;
+        document.getElementById('med-end').value = window.DB.formatDateISO(window.DB.addDays(new Date(), 4));
+
+        // Disable form for caregivers (read-only role)
+        if (window.App.isCaregiver()) {
+          document.getElementById('readonly-notice').classList.remove('hidden');
+          document.getElementById('medicine-form').querySelectorAll('input, select, button').forEach((el) => {
+            el.disabled = true;
+          });
+        }
+
+        // Check edit mode (?id=...)
+        const params = new URLSearchParams(window.location.search);
+        const editParam = params.get('id');
+        if (editParam) {
+          const med = window.DB.getMedicineById(editParam);
+          const sch = window.DB.getScheduleForMedicine(editParam);
+          if (med) {
+            editingId = med.id;
+            document.getElementById('page-heading').textContent = window.t('add.editTitle');
+            document.getElementById('page-heading').setAttribute('data-i18n', 'add.editTitle');
+            document.getElementById('med-name').value = med.name;
+            document.getElementById('med-name-local').value = med.nameLocal || '';
+            document.getElementById('med-dosage').value = med.dosage;
+            document.getElementById('med-unit').value = med.unit;
+            const mealRadio = document.querySelector(`input[name="meal"][value="${med.meal}"]`);
+            if (mealRadio) mealRadio.checked = true;
+            syncMealRadios();
+            document.getElementById('med-start').value = med.startDate || '';
+            document.getElementById('med-end').value = med.endDate || '';
+            document.getElementById('med-stock').value = med.stock;
+            document.getElementById('med-expiry').value = med.expiryDate || '';
+            timesList.innerHTML = '';
+            (sch && sch.times && sch.times.length ? sch.times : ['08:00']).forEach(addTimeRow);
+            selectedDays = sch && sch.days && sch.days.length ? sch.days.slice() : [0, 1, 2, 3, 4, 5, 6];
+          }
+        } else {
+          addTimeRow('08:00');
+          addTimeRow('20:00');
+        }
+
+        renderDays();
+      });
+    })();
+  </script>
+</body>
+</html>

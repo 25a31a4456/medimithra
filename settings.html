@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0D6E6E">
+  <title>MediMithra</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page-title-i18n="settings.title">
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <!-- Tap logo 10 times to unlock hidden Voice Debug Panel -->
+      <div class="brand" id="debug-logo-trigger" role="button" tabindex="0">
+        <span class="brand-logo"><img src="./icons/icon-192.svg" alt="MediMithra"></span>
+        <span class="brand-title" data-i18n="app.title"></span>
+      </div>
+      <div class="lang-switcher">
+        <select class="lang-select js-lang-switcher" aria-label="Language"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="caregiver-banner-slot"></div>
+    <h1 data-i18n="settings.title" style="margin-bottom:14px;"></h1>
+
+    <!-- Language Switcher Card -->
+    <section class="card">
+      <h2 data-i18n="settings.languageTitle" style="font-size:20px; margin-bottom:10px;"></h2>
+      <div class="lang-picker-grid" id="settings-lang-grid" style="margin:0;"></div>
+    </section>
+
+    <!-- AI Voice Reminder Settings -->
+    <section class="card">
+      <h2 data-i18n="settings.voice.title" style="font-size:20px; margin-bottom:12px;"></h2>
+
+      <div class="switch-row form-group">
+        <span class="form-label" style="margin:0;" data-i18n="settings.voice.toggle"></span>
+        <button type="button" id="set-voice-toggle" class="toggle-btn on"></button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="set-voice-provider" data-i18n="settings.voice.provider"></label>
+        <select id="set-voice-provider" class="form-select">
+          <option value="browser" data-i18n="settings.voice.provider.browser"></option>
+          <option value="elevenlabs" data-i18n="settings.voice.provider.elevenlabs"></option>
+          <option value="google" data-i18n="settings.voice.provider.google"></option>
+        </select>
+      </div>
+
+      <!-- API Key (hidden when Browser tier is selected) -->
+      <div class="form-group hidden" id="api-key-group">
+        <label class="form-label" for="set-voice-apikey" data-i18n="settings.voice.apiKey"></label>
+        <input type="password" id="set-voice-apikey" class="form-input" autocomplete="off"
+               data-i18n-placeholder="settings.voice.apiKeyPlaceholder">
+        <div id="api-key-help" class="form-hint"></div>
+      </div>
+
+      <!-- Speed & Volume -->
+      <div class="form-group">
+        <div style="display:flex; justify-content:space-between;">
+          <label class="form-label" for="set-voice-speed" data-i18n="settings.voice.speed"></label>
+          <strong id="set-voice-speed-val">0.85x</strong>
+        </div>
+        <input type="range" id="set-voice-speed" min="0.6" max="1.3" step="0.05" value="0.85" style="width:100%; accent-color:var(--primary);">
+      </div>
+
+      <div class="form-group">
+        <div style="display:flex; justify-content:space-between;">
+          <label class="form-label" for="set-voice-volume" data-i18n="settings.voice.volume"></label>
+          <strong id="set-voice-volume-val">100%</strong>
+        </div>
+        <input type="range" id="set-voice-volume" min="0" max="100" step="5" value="100" style="width:100%; accent-color:var(--primary);">
+      </div>
+
+      <div class="switch-row form-group">
+        <span class="form-label" style="margin:0;" data-i18n="settings.voice.repeat"></span>
+        <button type="button" id="set-voice-repeat" class="toggle-btn on"></button>
+      </div>
+
+      <!-- Voice Picker for CURRENT language with ▶ Preview buttons -->
+      <div class="form-group">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <span class="form-label" style="margin:0;" data-i18n="settings.voice.voicePicker"></span>
+          <button type="button" id="btn-refresh-voices" class="btn btn-sm btn-outline hidden" style="min-height:36px; padding:4px 10px; font-size:13px;" data-i18n="settings.voice.refreshVoices"></button>
+        </div>
+        <div id="voice-picker-list"></div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+        <button type="button" id="btn-test-voice" class="btn btn-primary" data-i18n="settings.voice.testButton"></button>
+        <button type="button" id="btn-replay-voice" class="btn btn-listen" data-i18n="voice.replay"></button>
+      </div>
+      <button type="button" id="btn-clear-cache" class="btn btn-outline btn-block btn-sm" data-i18n="settings.voice.clearCache"></button>
+    </section>
+
+    <!-- Hidden Voice Debug Panel (unlock by tapping logo 10 times) -->
+    <section class="card debug-panel hidden" id="voice-debug-panel">
+      <div class="card-header">
+        <h2 style="font-size:20px; margin:0;" data-i18n="settings.voice.debugPanel"></h2>
+        <button type="button" id="btn-hide-debug" class="btn btn-sm btn-outline" data-i18n="debug.lock"></button>
+      </div>
+      <div class="debug-grid" id="debug-lang-buttons"></div>
+      <div class="debug-result hidden" id="debug-output"></div>
+    </section>
+
+    <!-- Profile & Caregiver Email -->
+    <section class="card">
+      <h2 data-i18n="settings.profile" style="font-size:20px; margin-bottom:12px;"></h2>
+      <div class="form-group">
+        <label class="form-label" for="set-user-name" data-i18n="settings.userName"></label>
+        <input type="text" id="set-user-name" class="form-input">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="set-user-role" data-i18n="settings.role"></label>
+        <select id="set-user-role" class="form-select">
+          <option value="patient" data-i18n="onboard.patient"></option>
+          <option value="caregiver" data-i18n="onboard.caregiver"></option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="set-caregiver-email" data-i18n="settings.caregiverEmail"></label>
+        <input type="email" id="set-caregiver-email" class="form-input" data-i18n-placeholder="settings.caregiverPlaceholder">
+      </div>
+      <button type="button" id="btn-save-profile" class="btn btn-primary btn-block" data-i18n="settings.saveProfile"></button>
+    </section>
+
+    <!-- Notifications -->
+    <section class="card">
+      <h2 data-i18n="settings.notificationsTitle" style="font-size:20px; margin-bottom:8px;"></h2>
+      <p><strong data-i18n="settings.notificationsStatus"></strong>: <span id="notif-status-text"></span></p>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <button type="button" id="btn-enable-notif" class="btn btn-primary btn-sm" data-i18n="settings.enableNotifications"></button>
+        <button type="button" id="btn-test-notif" class="btn btn-secondary btn-sm" data-i18n="settings.testNotification"></button>
+      </div>
+    </section>
+
+    <!-- Optional Supabase Cloud Sync -->
+    <section class="card">
+      <h2 data-i18n="settings.supabase.title" style="font-size:20px; margin-bottom:6px;"></h2>
+      <p class="form-hint" style="margin-bottom:12px;" data-i18n="settings.supabase.desc"></p>
+      <div class="form-group">
+        <label class="form-label" for="sb-url" data-i18n="settings.supabase.url"></label>
+        <input type="url" id="sb-url" class="form-input" placeholder="https://your-project.supabase.co">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="sb-key" data-i18n="settings.supabase.key"></label>
+        <input type="password" id="sb-key" class="form-input" placeholder="anon public key">
+      </div>
+      <button type="button" id="btn-save-sb" class="btn btn-secondary btn-block btn-sm" data-i18n="settings.supabase.save"></button>
+    </section>
+
+    <!-- Data & Logout -->
+    <section class="card">
+      <h2 data-i18n="settings.data.title" style="font-size:20px; margin-bottom:10px;"></h2>
+      <button type="button" id="btn-restore-demo" class="btn btn-outline btn-block" style="margin-bottom:10px;" data-i18n="settings.data.resetDemo"></button>
+      <button type="button" id="btn-logout" class="btn btn-missed btn-block" data-i18n="nav.logout"></button>
+      <p class="form-hint" style="text-align:center; margin-top:12px;" data-i18n="settings.version"></p>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Primary">
+    <div class="bottom-nav-inner">
+      <a href="./schedule.html" class="nav-item">
+        <span class="nav-icon">💊</span>
+        <span data-i18n="nav.schedule"></span>
+      </a>
+      <a href="./add-medicine.html" class="nav-item">
+        <span class="nav-icon">➕</span>
+        <span data-i18n="nav.add"></span>
+      </a>
+      <a href="./history.html" class="nav-item">
+        <span class="nav-icon">📅</span>
+        <span data-i18n="nav.history"></span>
+      </a>
+      <a href="./settings.html" class="nav-item active">
+        <span class="nav-icon">⚙️</span>
+        <span data-i18n="nav.settings"></span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="./i18n.js"></script>
+  <script src="./db.js"></script>
+  <script src="./voice-languages.js"></script>
+  <script src="./voice.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const esc = (s) => window.App.esc(s);
+      let logoTapCount = 0;
+      let logoTapTimer = null;
+
+      function renderLanguageGrid() {
+        const grid = document.getElementById('settings-lang-grid');
+        grid.innerHTML = '';
+        const active = window.I18N.getLanguage();
+        window.I18N.LANGUAGE_LIST.forEach((lang) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lang-tile' + (lang.code === active ? ' selected' : '');
+          btn.style.minHeight = '70px';
+          btn.innerHTML = `
+            <span class="lang-tile-native" style="font-size:20px;">${esc(lang.native)}</span>
+            <span class="lang-tile-english">${esc(lang.english)}</span>
+          `;
+          btn.addEventListener('click', async () => {
+            await window.I18N.setLanguage(lang.code, true);
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function syncVoiceControls() {
+        const prefs = window.Voice.getPrefs();
+        const toggleBtn = document.getElementById('set-voice-toggle');
+        toggleBtn.classList.toggle('on', prefs.enabled);
+        toggleBtn.textContent = prefs.enabled ? `🔊 ${window.t('voice.on')}` : `🔇 ${window.t('voice.off')}`;
+
+        const repeatBtn = document.getElementById('set-voice-repeat');
+        repeatBtn.classList.toggle('on', prefs.repeat);
+        repeatBtn.textContent = prefs.repeat ? window.t('debug.yes') : window.t('debug.no');
+
+        document.getElementById('set-voice-provider').value = prefs.provider;
+        document.getElementById('set-voice-apikey').value = prefs.apiKey || '';
+        document.getElementById('set-voice-speed').value = prefs.speed;
+        document.getElementById('set-voice-speed-val').textContent = `${prefs.speed.toFixed(2)}x`;
+        const volPct = Math.round(prefs.volume * 100);
+        document.getElementById('set-voice-volume').value = volPct;
+        document.getElementById('set-voice-volume-val').textContent = `${volPct}%`;
+
+        const keyGroup = document.getElementById('api-key-group');
+        const keyHelp = document.getElementById('api-key-help');
+        if (prefs.provider === 'browser') {
+          keyGroup.classList.add('hidden');
+        } else {
+          keyGroup.classList.remove('hidden');
+          keyHelp.textContent = prefs.provider === 'elevenlabs'
+            ? window.t('settings.voice.apiKeyHelpEleven')
+            : window.t('settings.voice.apiKeyHelpGoogle');
+        }
+      }
+
+      async function renderVoicePicker() {
+        const listEl = document.getElementById('voice-picker-list');
+        const prefs = window.Voice.getPrefs();
+        const lang = prefs.language;
+        const provider = prefs.provider;
+        const selectedId = window.Voice.getSelectedVoiceId(lang, provider);
+
+        let options = [];
+        let noteHtml = '';
+
+        const refreshBtn = document.getElementById('btn-refresh-voices');
+        if (refreshBtn) refreshBtn.classList.toggle('hidden', provider !== 'browser');
+
+        if (provider === 'browser') {
+          const allVoices = await window.Voice.loadVoices();
+          const matching = window.Voice.getVoicesForLanguage(allVoices, lang);
+          const langMeta = window.I18N.getLanguageMeta(lang);
+          if (matching.length === 0) {
+            noteHtml = `<div class="form-hint" style="color:var(--yellow); font-weight:600; margin-bottom:8px; background:var(--yellow-bg); padding:10px 12px; border-radius:10px; border:1px solid var(--yellow-border);">⚠️ ${esc(window.t('voice.fallbackNoNative', { language: langMeta.native || langMeta.english }))}</div>`;
+          } else {
+            noteHtml = `<div class="form-hint" style="color:var(--green); font-weight:700; margin-bottom:8px;">✅ ${esc(window.t('settings.voice.foundVoices', { count: matching.length, language: langMeta.native || langMeta.english }))}</div>`;
+          }
+          options = [{ id: '', label: window.t('settings.voice.voiceAuto') }];
+          matching.forEach((v) => options.push({ id: v.name, label: `${v.name} (${v.lang})` }));
+        } else if (provider === 'elevenlabs') {
+          options = [{ id: '', label: window.t('settings.voice.voiceAuto') }];
+          (window.VOICE_LANGUAGES.elevenlabsCatalog || []).forEach((v) => {
+            options.push({ id: v.id, label: v.name });
+          });
+        } else if (provider === 'google') {
+          const cfg = window.VOICE_LANGUAGES.google[lang] || window.VOICE_LANGUAGES.google.en;
+          options = [{ id: '', label: window.t('settings.voice.voiceAuto') }];
+          (cfg.candidates || []).forEach((c) => options.push({ id: c.voiceName, label: c.label }));
+        }
+
+        listEl.innerHTML = noteHtml + options.map((opt) => {
+          const isSel = selectedId === opt.id;
+          return `
+            <div class="voice-option-item ${isSel ? 'selected' : ''}" data-voice-id="${esc(opt.id)}">
+              <button type="button" class="btn-link js-select-voice" style="text-align:left; text-decoration:none; color:var(--text); flex:1; padding:0;">
+                ${isSel ? '✅ ' : '○ '}${esc(opt.label)}
+              </button>
+              <button type="button" class="btn btn-sm btn-listen js-preview-voice" aria-label="${esc(window.t('btn.preview'))}">▶</button>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.voice-option-item').forEach((row) => {
+          const voiceId = row.dataset.voiceId;
+          row.querySelector('.js-select-voice').addEventListener('click', () => {
+            window.Voice.setSelectedVoiceId(lang, provider, voiceId);
+            renderVoicePicker();
+          });
+          row.querySelector('.js-preview-voice').addEventListener('click', async () => {
+            const p = window.Voice.getPrefs();
+            if (p.provider !== 'browser' && !p.apiKey) {
+              window.App.showToast(window.t('voice.apiKeyMissing'), 'warning');
+            }
+            const text = await window.Voice.buildSampleReminderInLang(lang);
+            window.Voice.speak(text, { lang, provider: p.provider, voiceId, force: true, repeat: 1 });
+          });
+        });
+      }
+
+      function renderDebugPanel() {
+        const grid = document.getElementById('debug-lang-buttons');
+        const out = document.getElementById('debug-output');
+        grid.innerHTML = '';
+        window.I18N.LANGUAGE_LIST.forEach((lang) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-sm btn-secondary';
+          btn.textContent = window.t('debug.testLang', { language: lang.native });
+          btn.addEventListener('click', async () => {
+            const res = await window.Voice.speakTest(lang.code);
+            let cacheLabel = window.t('debug.cacheNA');
+            if (res.cacheStatus === 'hit') cacheLabel = window.t('debug.cacheHit');
+            else if (res.cacheStatus === 'miss') cacheLabel = window.t('debug.cacheMiss');
+            out.innerHTML = `
+              <div><strong>${esc(lang.native)} (${esc(lang.english)})</strong></div>
+              <div>${esc(window.t('debug.provider'))}: <code>${esc(res.providerUsed)}</code></div>
+              <div>${esc(window.t('debug.voiceId'))}: <code>${esc(res.voiceId || '—')}</code></div>
+              <div>${esc(window.t('debug.cacheStatus'))}: <strong>${esc(cacheLabel)}</strong></div>
+              <div>${esc(window.t('debug.fallbackUsed'))}: <strong>${esc(res.isFallback ? window.t('debug.yes') : window.t('debug.no'))}</strong></div>
+            `;
+            out.classList.remove('hidden');
+          });
+          grid.appendChild(btn);
+        });
+      }
+
+      function updateNotifStatus() {
+        const el = document.getElementById('notif-status-text');
+        if (!('Notification' in window)) {
+          el.textContent = window.t('settings.notifUnsupported');
+        } else if (Notification.permission === 'granted') {
+          el.textContent = `✅ ${window.t('settings.notifGranted')}`;
+        } else if (Notification.permission === 'denied') {
+          el.textContent = `⛔ ${window.t('settings.notifDenied')}`;
+        } else {
+          el.textContent = window.t('settings.notifDefault');
+        }
+      }
+
+      // Wire events
+      document.getElementById('set-voice-toggle').addEventListener('click', () => {
+        const prefs = window.Voice.getPrefs();
+        window.Voice.savePrefs({ enabled: !prefs.enabled });
+        if (prefs.enabled) window.Voice.stop();
+        syncVoiceControls();
+      });
+
+      document.getElementById('set-voice-repeat').addEventListener('click', () => {
+        const prefs = window.Voice.getPrefs();
+        window.Voice.savePrefs({ repeat: !prefs.repeat });
+        syncVoiceControls();
+      });
+
+      document.getElementById('set-voice-provider').addEventListener('change', (e) => {
+        window.Voice.savePrefs({ provider: e.target.value });
+        syncVoiceControls();
+        renderVoicePicker();
+      });
+
+      document.getElementById('set-voice-apikey').addEventListener('input', (e) => {
+        window.Voice.savePrefs({ apiKey: e.target.value.trim() });
+      });
+
+      document.getElementById('set-voice-speed').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        document.getElementById('set-voice-speed-val').textContent = `${v.toFixed(2)}x`;
+        window.Voice.savePrefs({ speed: v });
+      });
+
+      document.getElementById('set-voice-volume').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        document.getElementById('set-voice-volume-val').textContent = `${v}%`;
+        window.Voice.savePrefs({ volume: v / 100 });
+      });
+
+      document.getElementById('btn-test-voice').addEventListener('click', () => {
+        const prefs = window.Voice.getPrefs();
+        if (prefs.provider !== 'browser' && !prefs.apiKey) {
+          window.App.showToast(window.t('voice.apiKeyMissing'), 'warning');
+        }
+        window.Voice.speakTest(prefs.language);
+      });
+
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        window.Voice.replayLast();
+      });
+
+      document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+        await window.Voice.clearCache();
+        window.App.showToast(window.t('voice.cacheCleared'), 'success');
+      });
+
+      document.getElementById('btn-refresh-voices').addEventListener('click', async () => {
+        await window.Voice.loadVoices(true);
+        renderVoicePicker();
+      });
+
+      window.addEventListener('medimithra:voices-updated', () => {
+        renderVoicePicker();
+      });
+
+      // Hidden Debug Panel trigger: tap app logo 10 times
+      document.getElementById('debug-logo-trigger').addEventListener('click', () => {
+        logoTapCount++;
+        clearTimeout(logoTapTimer);
+        logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 2500);
+        if (logoTapCount >= 10) {
+          logoTapCount = 0;
+          const panel = document.getElementById('voice-debug-panel');
+          panel.classList.remove('hidden');
+          renderDebugPanel();
+          panel.scrollIntoView({ behavior: 'smooth' });
+          window.App.showToast(window.t('debug.unlocked'), 'info');
+        }
+      });
+
+      document.getElementById('btn-hide-debug').addEventListener('click', () => {
+        document.getElementById('voice-debug-panel').classList.add('hidden');
+      });
+
+      // Profile save
+      document.getElementById('btn-save-profile').addEventListener('click', () => {
+        window.DB.updateCurrentUser({
+          name: document.getElementById('set-user-name').value.trim(),
+          role: document.getElementById('set-user-role').value,
+          caregiverEmail: document.getElementById('set-caregiver-email').value.trim()
+        });
+        window.App.showToast(window.t('settings.profileSaved'), 'success');
+        window.dispatchEvent(new CustomEvent('medimithra:langchange'));
+      });
+
+      // Notifications
+      document.getElementById('btn-enable-notif').addEventListener('click', async () => {
+        if (!('Notification' in window)) {
+          updateNotifStatus();
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        updateNotifStatus();
+        if (perm === 'granted') window.App.showToast(window.t('notif.enabled'), 'success');
+        else if (perm === 'denied') window.App.showToast(window.t('notif.blocked'), 'warning');
+      });
+
+      document.getElementById('btn-test-notif').addEventListener('click', async () => {
+        const shown = await window.App.showLocalNotification(
+          window.t('notif.title'),
+          window.t('notif.testBody'),
+          { tag: 'medimithra-test' }
+        );
+        if (!shown) {
+          window.App.showToast(window.t('notif.blocked'), 'warning');
+        }
+      });
+
+      // Supabase optional config
+      document.getElementById('btn-save-sb').addEventListener('click', () => {
+        window.DB.saveSupabaseConfig(
+          document.getElementById('sb-url').value,
+          document.getElementById('sb-key').value
+        );
+        window.App.showToast(window.t('settings.supabase.saved'), 'success');
+      });
+
+      // Restore demo medicine
+      document.getElementById('btn-restore-demo').addEventListener('click', () => {
+        window.DB.seedDemoMedicine(true);
+        window.App.showToast(window.t('settings.data.resetDone'), 'success');
+      });
+
+      // Logout
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        if (confirm(window.t('settings.logoutConfirm'))) {
+          window.Voice.stop();
+          window.DB.logout();
+          window.location.href = './index.html';
+        }
+      });
+
+      window.addEventListener('medimithra:langchange', () => {
+        renderLanguageGrid();
+        syncVoiceControls();
+        renderVoicePicker();
+        updateNotifStatus();
+        if (!document.getElementById('voice-debug-panel').classList.contains('hidden')) {
+          renderDebugPanel();
+        }
+      });
+
+      window.App.boot({ requireAuth: true }).then((user) => {
+        if (!user) return;
+        document.getElementById('set-user-name').value = user.name || '';
+        document.getElementById('set-user-role').value = user.role || 'patient';
+        document.getElementById('set-caregiver-email').value = user.caregiverEmail || '';
+        const sb = window.DB.getSupabaseConfig();
+        document.getElementById('sb-url').value = sb.url || '';
+        document.getElementById('sb-key').value = sb.key || '';
+
+        renderLanguageGrid();
+        syncVoiceControls();
+        renderVoicePicker();
+        updateNotifStatus();
+      });
+    })();
+  </script>
+</body>
+</html>

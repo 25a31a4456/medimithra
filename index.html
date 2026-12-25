@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0D6E6E">
+  <title>MediMithra</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+  <!-- Google Fonts for all 6 scripts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="no-bottom-nav" data-page-title-i18n="app.title">
+
+  <!-- Top Bar with Brand & Language Switcher (always accessible) -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand" id="index-brand">
+        <span class="brand-logo"><img src="./icons/icon-192.svg" alt="MediMithra"></span>
+        <span class="brand-title" data-i18n="app.title"></span>
+      </div>
+      <div class="lang-switcher">
+        <label class="sr-only" for="top-lang-select" data-i18n="lang.switch"></label>
+        <select id="top-lang-select" class="lang-select js-lang-switcher"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Hero Header -->
+    <div class="hero-box">
+      <img class="hero-icon" src="./icons/icon-192.svg" alt="MediMithra">
+      <h1 class="hero-title" data-i18n="app.title"></h1>
+      <p class="hero-tagline" data-i18n="app.tagline"></p>
+    </div>
+
+    <!-- SCREEN 1: LANGUAGE PICKER (FIRST THING USER SEES — 6 BIG BUTTONS) -->
+    <section id="step-language" class="card">
+      <h2 style="text-align:center;" data-i18n="lang.choose"></h2>
+      <div class="lang-picker-grid" id="login-lang-grid">
+        <!-- Populated dynamically from I18N.LANGUAGE_LIST so labels stay clean -->
+      </div>
+    </section>
+
+    <!-- SCREEN 2: LOGIN / SIGN UP / FORGOT PASSWORD -->
+    <section id="step-auth" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <h2 id="auth-heading" data-i18n="login.title" style="margin:0;"></h2>
+        <button type="button" class="btn-link" id="btn-show-lang-picker" data-i18n="login.changeLang"></button>
+      </div>
+      <p id="auth-subheading" style="color:var(--text-muted);" data-i18n="login.subtitle"></p>
+
+      <div id="auth-error" class="form-error hidden" role="alert"></div>
+      <div id="auth-success" class="form-success hidden" role="status"></div>
+
+      <form id="auth-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="auth-email" data-i18n="login.email"></label>
+          <input type="email" id="auth-email" class="form-input" autocomplete="email"
+                 data-i18n-placeholder="login.emailPlaceholder" required>
+        </div>
+
+        <div class="form-group" id="password-group">
+          <label class="form-label" for="auth-password" data-i18n="login.password"></label>
+          <input type="password" id="auth-password" class="form-input" autocomplete="current-password"
+                 data-i18n-placeholder="login.passwordPlaceholder" required>
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block" data-i18n="login.button"></button>
+      </form>
+
+      <div class="auth-links">
+        <button type="button" class="btn-link" id="btn-toggle-signup" data-i18n="login.signup"></button>
+        <button type="button" class="btn-link" id="btn-toggle-forgot" data-i18n="login.forgot"></button>
+      </div>
+
+      <div class="divider">•</div>
+
+      <button type="button" id="btn-guest" class="btn btn-secondary btn-block" data-i18n="login.guest"></button>
+      <p class="form-hint" style="text-align:center; margin-top:8px;" data-i18n="login.guestNote"></p>
+    </section>
+
+    <!-- SCREEN 3: ONBOARDING (3 Steps: Name -> Language -> Role) -->
+    <section id="step-onboard" class="card hidden">
+      <p id="onboard-step-label" style="font-weight:700; color:var(--primary); font-size:15px; margin-bottom:6px;"></p>
+      <h2 data-i18n="onboard.title" style="margin-bottom:14px;"></h2>
+
+      <div id="onboard-error" class="form-error hidden" role="alert"></div>
+
+      <!-- Step 1: Name -->
+      <div id="onboard-part-1">
+        <div class="form-group">
+          <label class="form-label" for="onboard-name-input" data-i18n="onboard.name"></label>
+          <input type="text" id="onboard-name-input" class="form-input"
+                 data-i18n-placeholder="onboard.namePlaceholder">
+        </div>
+      </div>
+
+      <!-- Step 2: Language -->
+      <div id="onboard-part-2" class="hidden">
+        <p class="form-label" data-i18n="onboard.language"></p>
+        <div class="lang-picker-grid" id="onboard-lang-grid"></div>
+      </div>
+
+      <!-- Step 3: Role -->
+      <div id="onboard-part-3" class="hidden">
+        <p class="form-label" data-i18n="onboard.role"></p>
+        <button type="button" class="role-option selected" data-role="patient" id="role-patient-btn">
+          <span class="role-option-title">🧓 <span data-i18n="onboard.patient"></span></span>
+          <span class="role-option-desc" data-i18n="onboard.patientDesc"></span>
+        </button>
+        <button type="button" class="role-option" data-role="caregiver" id="role-caregiver-btn">
+          <span class="role-option-title">👪 <span data-i18n="onboard.caregiver"></span></span>
+          <span class="role-option-desc" data-i18n="onboard.caregiverDesc"></span>
+        </button>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button type="button" id="onboard-back-btn" class="btn btn-outline hidden" style="flex:1;" data-i18n="onboard.back"></button>
+        <button type="button" id="onboard-next-btn" class="btn btn-primary" style="flex:2;" data-i18n="onboard.continue"></button>
+      </div>
+    </section>
+
+    <footer class="app-footer" data-i18n="app.footer"></footer>
+  </main>
+
+  <!-- Optional Supabase CDN (safe if offline; db.js checks window.supabase gracefully) -->
+  <script src="./i18n.js"></script>
+  <script src="./db.js"></script>
+  <script src="./voice-languages.js"></script>
+  <script src="./voice.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      let authMode = 'login'; // 'login' | 'signup' | 'forgot'
+      let onboardStep = 1;
+      let selectedRole = 'patient';
+
+      const stepLang = document.getElementById('step-language');
+      const stepAuth = document.getElementById('step-auth');
+      const stepOnboard = document.getElementById('step-onboard');
+
+      const authHeading = document.getElementById('auth-heading');
+      const authSubheading = document.getElementById('auth-subheading');
+      const authForm = document.getElementById('auth-form');
+      const authEmail = document.getElementById('auth-email');
+      const authPassword = document.getElementById('auth-password');
+      const passwordGroup = document.getElementById('password-group');
+      const authSubmitBtn = document.getElementById('auth-submit-btn');
+      const authError = document.getElementById('auth-error');
+      const authSuccess = document.getElementById('auth-success');
+      const btnToggleSignup = document.getElementById('btn-toggle-signup');
+      const btnToggleForgot = document.getElementById('btn-toggle-forgot');
+
+      function showSection(name) {
+        stepLang.classList.toggle('hidden', name !== 'language');
+        stepAuth.classList.toggle('hidden', name !== 'auth');
+        stepOnboard.classList.toggle('hidden', name !== 'onboard');
+      }
+
+      function clearAuthMessages() {
+        authError.classList.add('hidden');
+        authSuccess.classList.add('hidden');
+      }
+
+      function renderLangGrid(container, onPick) {
+        container.innerHTML = '';
+        const active = window.I18N.getLanguage();
+        window.I18N.LANGUAGE_LIST.forEach((lang) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lang-tile' + (lang.code === active ? ' selected' : '');
+          btn.innerHTML = `
+            <span class="lang-tile-native">${window.App.esc(lang.native)}</span>
+            <span class="lang-tile-english">${window.App.esc(lang.english)}</span>
+          `;
+          btn.addEventListener('click', async () => {
+            await window.I18N.setLanguage(lang.code, true);
+            onPick(lang.code);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      function updateAuthModeUI() {
+        clearAuthMessages();
+        if (authMode === 'login') {
+          authHeading.setAttribute('data-i18n', 'login.title');
+          authSubheading.setAttribute('data-i18n', 'login.subtitle');
+          authSubmitBtn.setAttribute('data-i18n', 'login.button');
+          btnToggleSignup.setAttribute('data-i18n', 'login.signup');
+          btnToggleForgot.setAttribute('data-i18n', 'login.forgot');
+          passwordGroup.classList.remove('hidden');
+          btnToggleForgot.classList.remove('hidden');
+        } else if (authMode === 'signup') {
+          authHeading.setAttribute('data-i18n', 'login.signupTitle');
+          authSubheading.setAttribute('data-i18n', 'login.signupSubtitle');
+          authSubmitBtn.setAttribute('data-i18n', 'login.signupButton');
+          btnToggleSignup.setAttribute('data-i18n', 'login.haveAccount');
+          passwordGroup.classList.remove('hidden');
+          btnToggleForgot.classList.add('hidden');
+        } else {
+          authHeading.setAttribute('data-i18n', 'login.forgotTitle');
+          authSubheading.setAttribute('data-i18n', 'login.forgotSubtitle');
+          authSubmitBtn.setAttribute('data-i18n', 'login.resetButton');
+          btnToggleSignup.setAttribute('data-i18n', 'login.backToLogin');
+          passwordGroup.classList.add('hidden');
+          btnToggleForgot.classList.add('hidden');
+        }
+        window.I18N.applyTranslations(stepAuth);
+      }
+
+      function showAuthError(key) {
+        authSuccess.classList.add('hidden');
+        authError.textContent = window.t(key);
+        authError.setAttribute('data-i18n', key);
+        authError.classList.remove('hidden');
+      }
+
+      function showAuthSuccess(key) {
+        authError.classList.add('hidden');
+        authSuccess.textContent = window.t(key);
+        authSuccess.setAttribute('data-i18n', key);
+        authSuccess.classList.remove('hidden');
+      }
+
+      function goAfterAuth(user) {
+        if (user && user.onboarded) {
+          window.location.href = './schedule.html';
+        } else {
+          onboardStep = 1;
+          selectedRole = (user && user.role) || 'patient';
+          document.getElementById('onboard-name-input').value = (user && user.name) || '';
+          updateOnboardUI();
+          showSection('onboard');
+        }
+      }
+
+      function updateOnboardUI() {
+        document.getElementById('onboard-error').classList.add('hidden');
+        document.getElementById('onboard-step-label').textContent = window.t('onboard.step', {
+          current: onboardStep,
+          total: 3
+        });
+        document.getElementById('onboard-part-1').classList.toggle('hidden', onboardStep !== 1);
+        document.getElementById('onboard-part-2').classList.toggle('hidden', onboardStep !== 2);
+        document.getElementById('onboard-part-3').classList.toggle('hidden', onboardStep !== 3);
+        document.getElementById('onboard-back-btn').classList.toggle('hidden', onboardStep === 1);
+
+        const nextBtn = document.getElementById('onboard-next-btn');
+        nextBtn.setAttribute('data-i18n', onboardStep === 3 ? 'onboard.finish' : 'onboard.continue');
+        nextBtn.textContent = window.t(onboardStep === 3 ? 'onboard.finish' : 'onboard.continue');
+
+        if (onboardStep === 2) {
+          renderLangGrid(document.getElementById('onboard-lang-grid'), () => {
+            renderLangGrid(document.getElementById('onboard-lang-grid'), () => {});
+            updateOnboardUI();
+          });
+        }
+
+        document.getElementById('role-patient-btn').classList.toggle('selected', selectedRole === 'patient');
+        document.getElementById('role-caregiver-btn').classList.toggle('selected', selectedRole === 'caregiver');
+      }
+
+      // Wire events
+      document.getElementById('btn-show-lang-picker').addEventListener('click', () => {
+        renderLangGrid(document.getElementById('login-lang-grid'), () => showSection('auth'));
+        showSection('language');
+      });
+
+      btnToggleSignup.addEventListener('click', () => {
+        authMode = authMode === 'login' ? 'signup' : 'login';
+        updateAuthModeUI();
+      });
+
+      btnToggleForgot.addEventListener('click', () => {
+        authMode = 'forgot';
+        updateAuthModeUI();
+      });
+
+      authForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearAuthMessages();
+        const email = authEmail.value.trim();
+        const password = authPassword.value;
+
+        if (!email) {
+          showAuthError('login.error.email');
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showAuthError('login.error.emailFormat');
+          return;
+        }
+
+        if (authMode === 'forgot') {
+          showAuthSuccess('login.resetSent');
+          return;
+        }
+
+        if (!password || password.length < 4) {
+          showAuthError('login.error.password');
+          return;
+        }
+
+        try {
+          if (authMode === 'signup') {
+            const res = window.DB.signup(email, password);
+            if (!res.ok) return showAuthError(res.errorKey);
+            showAuthSuccess('login.signupSuccess');
+            setTimeout(() => goAfterAuth(res.user), 400);
+          } else {
+            const res = window.DB.login(email, password);
+            if (!res.ok) return showAuthError(res.errorKey);
+            showAuthSuccess('login.success');
+            setTimeout(() => goAfterAuth(res.user), 400);
+          }
+        } catch (err) {
+          showAuthError('login.error.failed');
+        }
+      });
+
+      document.getElementById('btn-guest').addEventListener('click', () => {
+        const guest = window.DB.loginAsGuest();
+        goAfterAuth(guest);
+      });
+
+      document.getElementById('role-patient-btn').addEventListener('click', () => {
+        selectedRole = 'patient';
+        updateOnboardUI();
+      });
+      document.getElementById('role-caregiver-btn').addEventListener('click', () => {
+        selectedRole = 'caregiver';
+        updateOnboardUI();
+      });
+
+      document.getElementById('onboard-back-btn').addEventListener('click', () => {
+        if (onboardStep > 1) {
+          onboardStep--;
+          updateOnboardUI();
+        }
+      });
+
+      document.getElementById('onboard-next-btn').addEventListener('click', () => {
+        const errBox = document.getElementById('onboard-error');
+        if (onboardStep === 1) {
+          const name = document.getElementById('onboard-name-input').value.trim();
+          if (!name) {
+            errBox.textContent = window.t('onboard.nameError');
+            errBox.classList.remove('hidden');
+            return;
+          }
+          window.DB.updateCurrentUser({ name });
+          onboardStep = 2;
+          updateOnboardUI();
+        } else if (onboardStep === 2) {
+          window.DB.updateCurrentUser({ language: window.I18N.getLanguage() });
+          onboardStep = 3;
+          updateOnboardUI();
+        } else {
+          window.DB.updateCurrentUser({
+            role: selectedRole,
+            language: window.I18N.getLanguage(),
+            onboarded: true
+          });
+          window.DB.ensureDemoSeed();
+          window.location.href = './schedule.html';
+        }
+      });
+
+      window.addEventListener('medimithra:langchange', () => {
+        renderLangGrid(document.getElementById('login-lang-grid'), () => showSection('auth'));
+        if (!stepOnboard.classList.contains('hidden')) {
+          updateOnboardUI();
+        }
+        updateAuthModeUI();
+      });
+
+      // Boot
+      window.App.boot({ requireAuth: false }).then(() => {
+        const currentUser = window.DB.getCurrentUser();
+        if (currentUser && currentUser.onboarded) {
+          window.location.href = './schedule.html';
+          return;
+        }
+
+        renderLangGrid(document.getElementById('login-lang-grid'), () => showSection('auth'));
+        updateAuthModeUI();
+
+        if (currentUser && !currentUser.onboarded) {
+          goAfterAuth(currentUser);
+        } else if (window.I18N.hasUserPickedLanguage()) {
+          showSection('auth');
+        } else {
+          // FIRST thing a new user sees is the 6-button language picker
+          showSection('language');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

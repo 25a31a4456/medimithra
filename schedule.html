@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en-IN" data-lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0D6E6E">
+  <title>MediMithra</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon-192.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Gurmukhi:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body data-page-title-i18n="schedule.title">
+
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <a class="brand" href="./schedule.html">
+        <span class="brand-logo"><img src="./icons/icon-192.svg" alt="MediMithra"></span>
+        <span class="brand-title" data-i18n="app.title"></span>
+      </a>
+      <div class="lang-switcher">
+        <select class="lang-select js-lang-switcher" aria-label="Language"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="caregiver-banner-slot"></div>
+
+    <!-- Streak & Greeting Summary -->
+    <section class="card streak-card">
+      <div>
+        <div id="greeting-text" style="font-size:22px; font-weight:800;"></div>
+        <div id="taken-summary" style="font-size:15px; opacity:0.92; margin-top:2px;"></div>
+      </div>
+      <div class="streak-badge" id="streak-badge"></div>
+    </section>
+
+    <!-- Persistent Voice Controls Bar -->
+    <section class="voice-bar" aria-label="Voice controls">
+      <div class="voice-bar-row">
+        <button type="button" id="voice-toggle-btn" class="toggle-btn on"></button>
+        <button type="button" id="voice-replay-btn" class="btn btn-sm btn-listen" data-i18n="voice.replay"></button>
+      </div>
+      <div class="voice-controls-grid">
+        <div class="volume-wrap">
+          <span aria-hidden="true">🔈</span>
+          <input type="range" id="voice-volume-slider" min="0" max="100" step="5" value="100" aria-label="Volume">
+          <span id="voice-volume-val" style="font-size:14px; font-weight:700; min-width:42px;">100%</span>
+        </div>
+        <div class="speed-pills" role="group" aria-label="Voice speed">
+          <span style="padding:6px 4px;" aria-hidden="true">🐢</span>
+          <button type="button" class="speed-pill" data-speed="0.8">0.8x</button>
+          <button type="button" class="speed-pill" data-speed="1">1x</button>
+          <button type="button" class="speed-pill" data-speed="1.2">1.2x</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Expiry (Yellow) & Low Stock (Red) Alerts -->
+    <div id="alerts-slot"></div>
+
+    <!-- Today's Doses Grouped by Morning / Afternoon / Night -->
+    <div id="schedule-container"></div>
+
+    <!-- Active Medicines Quick List (Edit / Delete) -->
+    <section class="card" id="medicines-list-card" style="margin-top:18px;">
+      <div class="card-header">
+        <h2 style="margin:0; font-size:20px;" data-i18n="schedule.medicinesList"></h2>
+      </div>
+      <div id="medicines-list-container"></div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Primary">
+    <div class="bottom-nav-inner">
+      <a href="./schedule.html" class="nav-item active">
+        <span class="nav-icon">💊</span>
+        <span data-i18n="nav.schedule"></span>
+      </a>
+      <a href="./add-medicine.html" class="nav-item">
+        <span class="nav-icon">➕</span>
+        <span data-i18n="nav.add"></span>
+      </a>
+      <a href="./history.html" class="nav-item">
+        <span class="nav-icon">📅</span>
+        <span data-i18n="nav.history"></span>
+      </a>
+      <a href="./settings.html" class="nav-item">
+        <span class="nav-icon">⚙️</span>
+        <span data-i18n="nav.settings"></span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="./i18n.js"></script>
+  <script src="./db.js"></script>
+  <script src="./voice-languages.js"></script>
+  <script src="./voice.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const esc = (s) => window.App.esc(s);
+
+      function syncVoiceBar() {
+        const prefs = window.Voice.getPrefs();
+        const toggleBtn = document.getElementById('voice-toggle-btn');
+        toggleBtn.classList.toggle('on', prefs.enabled);
+        toggleBtn.textContent = prefs.enabled ? `🔊 ${window.t('voice.on')}` : `🔇 ${window.t('voice.off')}`;
+
+        const volPct = Math.round(prefs.volume * 100);
+        document.getElementById('voice-volume-slider').value = volPct;
+        document.getElementById('voice-volume-val').textContent = `${volPct}%`;
+
+        // Highlight nearest speed pill (0.8, 1, 1.2)
+        const pills = document.querySelectorAll('.speed-pill');
+        let nearest = pills[0];
+        let minDiff = Infinity;
+        pills.forEach((p) => {
+          const diff = Math.abs(Number(p.dataset.speed) - prefs.speed);
+          if (diff < minDiff) {
+            minDiff = diff;
+            nearest = p;
+          }
+          p.classList.remove('active');
+        });
+        if (nearest) nearest.classList.add('active');
+      }
+
+      function renderSchedule() {
+        const user = window.DB.getCurrentUser() || {};
+        const readOnly = window.App.isCaregiver();
+        const today = new Date();
+        const doses = window.App.getDosesForDate(today);
+
+        // Greeting & Streak
+        document.getElementById('greeting-text').textContent = window.t('schedule.greeting', {
+          name: user.name || window.t('onboard.patient')
+        });
+        const takenCount = doses.filter((d) => d.status === 'taken').length;
+        document.getElementById('taken-summary').textContent = window.t('schedule.takenCount', {
+          taken: takenCount,
+          total: doses.length
+        });
+
+        const streak = window.App.calculateStreak();
+        const streakEl = document.getElementById('streak-badge');
+        if (streak > 1) streakEl.textContent = `${window.t('schedule.streak', { count: streak })} 🔥`;
+        else if (streak === 1) streakEl.textContent = `${window.t('schedule.streakOne')} 🔥`;
+        else streakEl.textContent = window.t('schedule.streakStart');
+
+        // Alerts
+        window.App.renderAlertBanners(document.getElementById('alerts-slot'));
+
+        // Dose cards grouped by period
+        const container = document.getElementById('schedule-container');
+        if (doses.length === 0) {
+          container.innerHTML = `
+            <div class="card empty-state">
+              <div class="empty-icon">🌿</div>
+              <h3>${esc(window.t('schedule.empty'))}</h3>
+              <p>${esc(window.t('schedule.emptyHint'))}</p>
+              ${readOnly ? '' : `<a href="./add-medicine.html" class="btn btn-primary" style="margin-top:10px;">➕ ${esc(window.t('nav.add'))}</a>`}
+            </div>
+          `;
+        } else {
+          const groups = [
+            { key: 'morning', icon: '🌅', items: doses.filter((d) => d.period === 'morning') },
+            { key: 'afternoon', icon: '☀️', items: doses.filter((d) => d.period === 'afternoon') },
+            { key: 'night', icon: '🌙', items: doses.filter((d) => d.period === 'night') }
+          ];
+
+          let html = '';
+          groups.forEach((group) => {
+            if (group.items.length === 0) return;
+            html += `<h2 class="period-heading">${group.icon} ${esc(window.t(`period.${group.key}`))}</h2>`;
+            group.items.forEach((dose) => {
+              const med = dose.medicine;
+              const names = window.App.getDisplayMedicineName(med);
+              const unitLabel = window.t(`unit.${med.unit || 'tablet'}`);
+              const mealLabel = window.t(`meal.${med.meal || 'after'}`);
+              const statusClass = `status-${dose.status}`;
+              const statusBadgeClass = `badge-${dose.status}`;
+              const statusText = window.t(`schedule.status.${dose.status}`);
+
+              let statusMeta = '';
+              if (dose.status === 'taken' && dose.log && dose.log.takenAt) {
+                const tPart = dose.log.takenAt.split('T')[1] || '';
+                statusMeta = `<div class="dose-name-sub">✅ ${esc(window.t('schedule.takenAt', { time: window.App.formatTime12h(tPart) }))}</div>`;
+              } else if (dose.status === 'snoozed' && dose.log && dose.log.snoozedUntil) {
+                const dObj = new Date(dose.log.snoozedUntil);
+                const tStr = `${String(dObj.getHours()).padStart(2, '0')}:${String(dObj.getMinutes()).padStart(2, '0')}`;
+                statusMeta = `<div class="dose-name-sub">⏰ ${esc(window.t('schedule.snoozedUntil', { time: window.App.formatTime12h(tStr) }))}</div>`;
+              }
+
+              const caregiverMailto = (dose.status === 'missed')
+                ? window.App.buildCaregiverMailto(med, dose.scheduledAt)
+                : '';
+
+              html += `
+                <article class="dose-card ${statusClass}" data-schedule-id="${esc(dose.schedule.id)}" data-scheduled-at="${esc(dose.scheduledAt)}" data-time="${esc(dose.time)}" data-med-id="${esc(med.id)}">
+                  <div class="dose-top">
+                    <div>
+                      <div class="dose-time">${esc(window.App.formatTime12h(dose.time))}</div>
+                      <div class="dose-name">${esc(names.primary)}</div>
+                      ${names.secondary ? `<div class="dose-name-sub">${esc(names.secondary)}</div>` : ''}
+                      <div style="font-weight:700; color:var(--primary-dark); margin-top:4px;">${esc(med.dosage)} ${esc(unitLabel)}</div>
+                      ${statusMeta}
+                    </div>
+                    <span class="badge ${statusBadgeClass}">${esc(statusText)}</span>
+                  </div>
+
+                  <div class="badges-row">
+                    <span class="badge badge-meal-${esc(med.meal)}">${med.meal === 'before' ? '🍽️' : '🍛'} ${esc(mealLabel)}</span>
+                    <span class="badge badge-stock">📦 ${esc(window.t('schedule.stockLeft', { count: med.stock }))}</span>
+                  </div>
+
+                  ${readOnly ? `
+                    <button type="button" class="btn btn-listen btn-block js-listen-btn">🔊 ${esc(window.t('btn.listen'))}</button>
+                  ` : `
+                    <div class="dose-actions">
+                      <button type="button" class="btn btn-taken js-taken-btn" ${dose.status === 'taken' ? 'disabled' : ''}>✅ ${esc(window.t('btn.taken'))}</button>
+                      <button type="button" class="btn btn-missed js-missed-btn" ${dose.status === 'missed' ? 'disabled' : ''}>❌ ${esc(window.t('btn.missed'))}</button>
+                    </div>
+                    <div class="dose-actions-secondary">
+                      <button type="button" class="btn btn-snooze js-snooze-btn" ${dose.status === 'taken' ? 'disabled' : ''}>⏰ ${esc(window.t('btn.snooze10'))}</button>
+                      <button type="button" class="btn btn-listen js-listen-btn">🔊 ${esc(window.t('btn.listen'))}</button>
+                    </div>
+                  `}
+
+                  ${dose.status === 'missed' ? `
+                    <div style="margin-top:10px;">
+                      <button type="button" class="btn btn-outline btn-sm btn-block js-alert-caregiver" data-mailto="${esc(caregiverMailto)}">
+                        ✉️ ${esc(window.t('schedule.notifyCaregiver'))}
+                      </button>
+                    </div>
+                  ` : ''}
+                </article>
+              `;
+            });
+          });
+          container.innerHTML = html;
+          wireDoseButtons();
+        }
+
+        renderMedicinesList(readOnly);
+      }
+
+      function renderMedicinesList(readOnly) {
+        const meds = window.DB.getMedicines();
+        const listEl = document.getElementById('medicines-list-container');
+        if (meds.length === 0) {
+          listEl.innerHTML = `<p style="color:var(--text-muted); margin:0;">${esc(window.t('common.none'))}</p>`;
+          return;
+        }
+        listEl.innerHTML = meds.map((med) => {
+          const names = window.App.getDisplayMedicineName(med);
+          const endInfo = med.endDate ? ` · ${window.t('schedule.courseEnds', { date: med.endDate })}` : '';
+          return `
+            <div class="med-list-item">
+              <div style="min-width:0;">
+                <div style="font-weight:700;">${esc(names.primary)}</div>
+                <div style="font-size:14px; color:var(--text-muted);">
+                  ${esc(med.dosage)} ${esc(window.t(`unit.${med.unit || 'tablet'}`))} · ${esc(window.t(`meal.${med.meal || 'after'}`))}${esc(endInfo)}
+                </div>
+              </div>
+              ${readOnly ? '' : `
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <a href="./add-medicine.html?id=${encodeURIComponent(med.id)}" class="btn btn-sm btn-secondary">${esc(window.t('btn.edit'))}</a>
+                  <button type="button" class="btn btn-sm btn-missed js-delete-med" data-med-id="${esc(med.id)}" data-med-name="${esc(names.primary)}">🗑️</button>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.js-delete-med').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msg = window.t('schedule.deleteConfirm', { medicine: btn.dataset.medName });
+            if (confirm(msg)) {
+              window.DB.deleteMedicine(btn.dataset.medId);
+              window.App.showToast(window.t('schedule.deleted'), 'info');
+              renderSchedule();
+            }
+          });
+        });
+      }
+
+      function wireDoseButtons() {
+        document.querySelectorAll('.dose-card').forEach((card) => {
+          const scheduleId = card.dataset.scheduleId;
+          const scheduledAt = card.dataset.scheduledAt;
+          const time = card.dataset.time;
+          const medId = card.dataset.medId;
+          const med = window.DB.getMedicineById(medId);
+
+          const takenBtn = card.querySelector('.js-taken-btn');
+          if (takenBtn) {
+            takenBtn.addEventListener('click', () => {
+              const prevLog = window.DB.findDoseLog(scheduleId, scheduledAt);
+              const now = new Date();
+              const takenAt = `${window.DB.formatDateISO(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+              window.DB.upsertDoseLog({
+                scheduleId,
+                scheduledAt,
+                status: 'taken',
+                takenAt
+              });
+              // Reduce stock by dosage amount once (never double-deduct)
+              if ((!prevLog || prevLog.status !== 'taken') && med) {
+                window.DB.adjustMedicineStock(med.id, -Number(med.dosage || 1));
+              }
+              window.App.showToast(window.t('schedule.doseTaken'), 'success');
+              window.Voice.speakTakenConfirmation();
+              renderSchedule();
+            });
+          }
+
+          const missedBtn = card.querySelector('.js-missed-btn');
+          if (missedBtn) {
+            missedBtn.addEventListener('click', () => {
+              const prevLog = window.DB.findDoseLog(scheduleId, scheduledAt);
+              // Restore stock if user accidentally tapped Taken before switching to Missed
+              if (prevLog && prevLog.status === 'taken' && med) {
+                window.DB.adjustMedicineStock(med.id, Number(med.dosage || 1));
+              }
+              window.DB.upsertDoseLog({
+                scheduleId,
+                scheduledAt,
+                status: 'missed',
+                takenAt: null
+              });
+              window.App.showToast(window.t('schedule.doseMissed'), 'warning');
+              renderSchedule();
+            });
+          }
+
+          const snoozeBtn = card.querySelector('.js-snooze-btn');
+          if (snoozeBtn) {
+            snoozeBtn.addEventListener('click', () => {
+              const snoozedUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+              window.DB.upsertDoseLog({
+                scheduleId,
+                scheduledAt,
+                status: 'snoozed',
+                snoozedUntil
+              });
+              window.App.showToast(window.t('schedule.doseSnoozed'), 'info');
+              renderSchedule();
+            });
+          }
+
+          const listenBtn = card.querySelector('.js-listen-btn');
+          if (listenBtn && med) {
+            listenBtn.addEventListener('click', () => {
+              window.Voice.speakReminder(med, time, { force: true });
+            });
+          }
+
+          const alertBtn = card.querySelector('.js-alert-caregiver');
+          if (alertBtn) {
+            alertBtn.addEventListener('click', () => {
+              const href = alertBtn.dataset.mailto;
+              if (!href) {
+                window.App.showToast(window.t('email.noCaregiver'), 'warning');
+                return;
+              }
+              window.location.href = href;
+            });
+          }
+        });
+      }
+
+      // Voice bar interactions
+      document.getElementById('voice-toggle-btn').addEventListener('click', () => {
+        const prefs = window.Voice.getPrefs();
+        window.Voice.savePrefs({ enabled: !prefs.enabled });
+        if (prefs.enabled) window.Voice.stop();
+        syncVoiceBar();
+      });
+
+      document.getElementById('voice-replay-btn').addEventListener('click', () => {
+        window.Voice.replayLast();
+      });
+
+      document.getElementById('voice-volume-slider').addEventListener('input', (e) => {
+        const pct = Number(e.target.value);
+        document.getElementById('voice-volume-val').textContent = `${pct}%`;
+        window.Voice.savePrefs({ volume: pct / 100 });
+      });
+
+      document.querySelectorAll('.speed-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          window.Voice.savePrefs({ speed: Number(pill.dataset.speed) });
+          syncVoiceBar();
+        });
+      });
+
+      window.addEventListener('medimithra:langchange', () => {
+        syncVoiceBar();
+        renderSchedule();
+      });
+
+      // Boot
+      window.App.boot({ requireAuth: true }).then((user) => {
+        if (!user) return;
+        syncVoiceBar();
+        renderSchedule();
+        // Check auto-missed + due notifications now and every minute
+        window.App.startReminderWatcher(renderSchedule);
+
+        // If opened from a push notification click (?speak=scheduleId&time=HH:MM), play voice reminder
+        const params = new URLSearchParams(window.location.search);
+        const speakSchId = params.get('speak');
+        if (speakSchId) {
+          const sch = window.DB.getSchedules().find((s) => s.id === speakSchId);
+          const med = sch && window.DB.getMedicineById(sch.medicineId);
+          if (med) {
+            setTimeout(() => window.Voice.speakReminder(med, params.get('time') || sch.times[0]), 400);
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
