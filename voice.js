@@ -39,6 +39,43 @@
   let isCancelled = false;
   let isSpeaking = false;
   let voicesLoadedPromise = null;
+  let audioCtx = null;
+
+  // ---- Gentle Web Audio Reminder Chime (always audible, works offline) ----
+  function getAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playChime(volume) {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const gainLevel = Math.max(0.05, Math.min(0.28, (volume === undefined ? 1 : volume) * 0.22));
+      const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5 (soft wellness chime)
+      const start = ctx.currentTime + 0.01;
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start + idx * 0.14);
+        gain.gain.setValueAtTime(0.0001, start + idx * 0.14);
+        gain.gain.exponentialRampToValueAtTime(gainLevel, start + idx * 0.14 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + idx * 0.14 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start + idx * 0.14);
+        osc.stop(start + idx * 0.14 + 0.3);
+      });
+    } catch (e) {
+      // Ignore Web Audio errors on restricted devices
+    }
+  }
 
   // ---- Preferences helpers ----
   function getPrefs() {
@@ -480,9 +517,10 @@
       return { blob: cached, voiceId, cacheStatus: 'hit' };
     }
 
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: {
+        'Accept': 'audio/mpeg',
         'Content-Type': 'application/json',
         'xi-api-key': apiKey
       },
@@ -499,7 +537,12 @@
     });
 
     if (!res.ok) {
-      throw new Error(`ElevenLabs HTTP ${res.status}`);
+      let detail = '';
+      try {
+        const errJson = await res.json();
+        detail = (errJson && errJson.detail && (errJson.detail.message || errJson.detail.status || errJson.detail)) || '';
+      } catch (e) {}
+      throw new Error(`ElevenLabs HTTP ${res.status}${detail ? ': ' + detail : ''}`);
     }
 
     const blob = await res.blob();
@@ -638,49 +681,140 @@
     });
   }
 
-  function speakBrowserOnce(text, lang, speed, volume, preferredVoiceName) {
-    return new Promise(async (resolve, reject) => {
-      if (!hasWebSpeech()) return reject(new Error('Web Speech API unavailable'));
-      if (isCancelled) return resolve({ voiceId: 'cancelled', isFallback: false });
-
-      const voices = await loadVoices();
-      const picked = pickBestBrowserVoice(voices, lang, preferredVoiceName);
-      const utter = new SpeechSynthesisUtterance(text);
-
-      // Always keep utter.lang set to the preferred language locale when no local
-      // voice matched, so browsers do NOT silently feed regional scripts into an en-US voice.
-      utter.lang = picked.voice ? (picked.voice.lang || picked.locale) : picked.locale;
-      if (picked.voice) {
-        utter.voice = picked.voice;
+  function speakSingleUtterance(text, lang, speed, volume, pickedVoice, fallbackLocale) {
+    return new Promise((resolve) => {
+      if (!hasWebSpeech()) {
+        return resolve({ ok: false, error: 'unavailable', elapsed: 0, didStart: false, voiceId: 'none' });
       }
+      if (isCancelled) {
+        return resolve({ ok: true, cancelled: true, elapsed: 0, didStart: false, voiceId: 'cancelled' });
+      }
+
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = pickedVoice ? (pickedVoice.lang || fallbackLocale) : fallbackLocale;
+      if (pickedVoice) utter.voice = pickedVoice;
       utter.rate = speed;
       utter.volume = volume;
       utter.pitch = 1.0;
 
-      utter.onend = () => resolve({
-        voiceId: picked.voice ? `${picked.voice.name} (${picked.voice.lang})` : `${picked.locale} (system default)`,
-        isFallback: picked.isFallback
-      });
+      const startedAt = Date.now();
+      let didStart = false;
+      let settled = false;
+
+      // Safety watchdog so a hung Chrome speech engine never blocks the UI forever
+      const maxWaitMs = Math.max(8000, Math.min(25000, text.length * 220));
+      const watchdog = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve({
+            ok: didStart,
+            error: didStart ? '' : 'timeout',
+            elapsed: Date.now() - startedAt,
+            didStart,
+            voiceId: pickedVoice ? `${pickedVoice.name} (${pickedVoice.lang})` : `${fallbackLocale} (system default)`
+          });
+        }
+      }, maxWaitMs);
+
+      const finish = (ok, errCode) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(watchdog);
+        resolve({
+          ok,
+          error: errCode || '',
+          elapsed: Date.now() - startedAt,
+          didStart,
+          voiceId: pickedVoice ? `${pickedVoice.name} (${pickedVoice.lang})` : `${fallbackLocale} (system default)`
+        });
+      };
+
+      utter.onstart = () => {
+        didStart = true;
+      };
+      utter.onend = () => {
+        finish(true, '');
+      };
       utter.onerror = (err) => {
-        // 'canceled' / 'interrupted' happens when user taps Stop — not a hard failure
-        if (err && (err.error === 'canceled' || err.error === 'interrupted')) {
-          resolve({ voiceId: picked.voice ? picked.voice.name : picked.locale, isFallback: picked.isFallback });
+        const code = (err && err.error) || 'synthesis-failed';
+        if (code === 'canceled' || code === 'interrupted') {
+          finish(true, '');
         } else {
-          reject(err);
+          finish(false, code);
         }
       };
 
       try {
-        window.speechSynthesis.cancel();
-        // Tiny defer avoids Chrome bug where speak() immediately after cancel() drops audio
-        setTimeout(() => {
-          if (isCancelled) return resolve({ voiceId: 'cancelled', isFallback: false });
-          window.speechSynthesis.speak(utter);
-        }, 60);
+        // Classic Chrome fix: resume() un-pauses a stuck speechSynthesis queue
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        // Speak synchronously inside the current call stack to keep user-gesture activation
+        window.speechSynthesis.speak(utter);
+        // Kick resume again for Safari/Chromium edge cases where speak() starts paused
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
       } catch (e) {
-        reject(e);
+        finish(false, e && e.message ? e.message : 'exception');
       }
     });
+  }
+
+  function pickEnglishVoice(voices) {
+    const enIN = (voices || []).find((v) => normalizeLangTag(v.lang) === 'en-in');
+    if (enIN) return enIN;
+    const anyEn = (voices || []).find((v) => normalizeLangTag(v.lang).startsWith('en'));
+    return anyEn || (voices && voices[0]) || null;
+  }
+
+  async function speakBrowserOnce(text, lang, speed, volume, preferredVoiceName, englishFallbackText) {
+    if (!hasWebSpeech()) throw new Error('Web Speech API unavailable');
+    if (isCancelled) return { voiceId: 'cancelled', isFallback: false };
+
+    // Read synchronously first so user gesture context is preserved when voices are loaded
+    let voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) {
+      voices = await loadVoices();
+    }
+    const picked = pickBestBrowserVoice(voices, lang, preferredVoiceName);
+
+    const attempt = await speakSingleUtterance(text, lang, speed, volume, picked.voice, picked.locale);
+
+    // If a non-English language had NO native voice and completed silently or errored,
+    // fall back to speaking the English reminder text aloud so the user actually HEARS something
+    // (while the full preferred-language text stays visible on screen).
+    const endedSilently = !attempt.ok || (!attempt.didStart && attempt.elapsed < 350 && text.length > 12);
+    if (lang !== 'en' && !picked.voice && endedSilently && !isCancelled && englishFallbackText) {
+      const enVoice = pickEnglishVoice(voices);
+      const enAttempt = await speakSingleUtterance(
+        englishFallbackText,
+        'en',
+        speed,
+        volume,
+        enVoice,
+        enVoice ? enVoice.lang : 'en-IN'
+      );
+      return {
+        voiceId: enAttempt.voiceId,
+        isFallback: true,
+        silentOriginal: true,
+        error: attempt.error || ''
+      };
+    }
+
+    if (!attempt.ok && !isCancelled) {
+      throw new Error(attempt.error || 'Web Speech failed');
+    }
+
+    return {
+      voiceId: attempt.voiceId,
+      isFallback: picked.isFallback,
+      error: attempt.error || ''
+    };
   }
 
   // ---- Main Public speak() Function ----
@@ -710,6 +844,13 @@
     isCancelled = false;
     isSpeaking = true;
 
+    // Unlock Web Audio + play soft wellness chime immediately inside the click gesture
+    // so the user ALWAYS gets audible feedback even if TTS voice packs are missing.
+    getAudioContext();
+    if (opts.chime !== false && volume > 0) {
+      playChime(volume);
+    }
+
     const langMeta = window.I18N ? window.I18N.getLanguageMeta(lang) : { english: lang };
     const resultInfo = {
       ok: true,
@@ -717,6 +858,7 @@
       voiceId: '',
       cacheStatus: 'n/a',
       isFallback: false,
+      aiError: '',
       language: lang
     };
 
@@ -759,16 +901,22 @@
         }
         playedViaAI = true;
       } catch (err) {
-        console.warn('AI voice failed, falling back to Web Speech API silently:', err);
+        const errMsg = err && err.message ? err.message : String(err);
+        console.warn('AI voice failed, falling back to Web Speech API:', errMsg);
         resultInfo.providerUsed = 'browser (fallback)';
+        resultInfo.aiError = errMsg;
+        if (opts.force && window.App && window.App.showToast) {
+          window.App.showToast(`${provider}: ${errMsg}`, 'warning', 4500);
+        }
       }
     }
 
-    // Tier 1: Web Speech API (default OR silent fallback from Tier 2)
+    // Tier 1: Web Speech API (default OR fallback from Tier 2)
     if (!playedViaAI && !isCancelled) {
       try {
         const browserOverride = provider === 'browser' ? voiceOverride : '';
-        const voices = await loadVoices();
+        const syncVoices = hasWebSpeech() ? (window.speechSynthesis.getVoices() || []) : [];
+        const voices = syncVoices.length > 0 ? syncVoices : await loadVoices();
         const previewPick = pickBestBrowserVoice(voices, lang, browserOverride);
 
         emit('voice-ready', {
@@ -785,9 +933,12 @@
 
         for (let i = 0; i < repeatCount; i++) {
           if (isCancelled) break;
-          const res = await speakBrowserOnce(text, lang, speed, volume, browserOverride);
+          const res = await speakBrowserOnce(text, lang, speed, volume, browserOverride, opts.englishFallbackText);
           resultInfo.voiceId = res.voiceId;
           resultInfo.isFallback = res.isFallback;
+          if (res.silentOriginal && window.App && window.App.showToast) {
+            window.App.showToast(window.t('voice.fallback', { language: langMeta.native || langMeta.english }), 'warning', 4000);
+          }
           if (i < repeatCount - 1 && !isCancelled) {
             await new Promise((r) => setTimeout(r, 700));
           }
@@ -813,19 +964,28 @@
     const text = (lang !== (window.I18N && window.I18N.getLanguage()))
       ? await buildReminderTextInLang(lang, medicine, timeStr, opts)
       : buildReminderText(medicine, timeStr, Object.assign({ lang }, opts));
-    return speak(text, Object.assign({ lang, saveAsLast: true }, opts));
+    const englishFallbackText = lang !== 'en'
+      ? await buildReminderTextInLang('en', medicine, timeStr, opts)
+      : text;
+    return speak(text, Object.assign({ lang, englishFallbackText, saveAsLast: true }, opts));
   }
 
   async function speakTakenConfirmation() {
     const prefs = getPrefs();
     if (!prefs.enabled) return;
-    return speak(window.t('voice.taken'), { lang: prefs.language, repeat: 1, saveAsLast: false });
+    const englishFallbackText = prefs.language !== 'en'
+      ? await window.I18N.tInLang('en', 'voice.taken')
+      : undefined;
+    return speak(window.t('voice.taken'), { lang: prefs.language, englishFallbackText, repeat: 1, saveAsLast: false });
   }
 
   async function speakTest(langOverride) {
     const lang = langOverride || getPrefs().language;
     const sample = await buildSampleReminderInLang(lang);
-    return speak(sample, { lang, force: true, repeat: 1, saveAsLast: true });
+    const englishFallbackText = lang !== 'en'
+      ? await buildSampleReminderInLang('en')
+      : sample;
+    return speak(sample, { lang, englishFallbackText, force: true, repeat: 1, saveAsLast: true });
   }
 
   async function replayLast() {
