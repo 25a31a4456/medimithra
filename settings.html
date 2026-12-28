@@ -310,7 +310,10 @@
               window.App.showToast(window.t('voice.apiKeyMissing'), 'warning');
             }
             const text = await window.Voice.buildSampleReminderInLang(lang);
-            window.Voice.speak(text, { lang, provider: p.provider, voiceId, force: true, repeat: 1 });
+            const englishFallbackText = lang !== 'en'
+              ? await window.Voice.buildSampleReminderInLang('en')
+              : text;
+            window.Voice.speak(text, { lang, englishFallbackText, provider: p.provider, voiceId, force: true, repeat: 1 });
           });
         });
       }
@@ -335,6 +338,7 @@
               <div>${esc(window.t('debug.voiceId'))}: <code>${esc(res.voiceId || '—')}</code></div>
               <div>${esc(window.t('debug.cacheStatus'))}: <strong>${esc(cacheLabel)}</strong></div>
               <div>${esc(window.t('debug.fallbackUsed'))}: <strong>${esc(res.isFallback ? window.t('debug.yes') : window.t('debug.no'))}</strong></div>
+              ${res.aiError ? `<div style="color:var(--red); margin-top:4px;"><strong>AI error:</strong> <code>${esc(res.aiError)}</code></div>` : ''}
             `;
             out.classList.remove('hidden');
           });
