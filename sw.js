@@ -8,7 +8,7 @@
  *    with ?speak=<scheduleId> so voice.js can speak the reminder in the user's language.
  */
 
-const CACHE_NAME = 'medimithra-v2';
+const CACHE_NAME = 'medimithra-v3';
 
 const APP_ASSETS = [
   './',
